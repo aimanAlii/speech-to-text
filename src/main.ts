@@ -34,6 +34,7 @@ app.innerHTML = `
       <button id="stopBtn" disabled>Stop</button>
       <button id="speakBtn">Speak</button>
       <button id="clearBtn">Clear</button>
+      <button id="downloadBtn">Download MP3</button>
     </div>
 
     <p id="status" class="status"></p>
@@ -50,6 +51,7 @@ const status = document.getElementById('status') as HTMLParagraphElement
 const languageSelect = document.getElementById('languageSelect') as HTMLSelectElement
 const voiceTypeSelect = document.getElementById('voiceTypeSelect') as HTMLSelectElement
 const voiceSelect = document.getElementById('voiceSelect') as HTMLSelectElement
+const downloadBtn = document.getElementById('downloadBtn') as HTMLButtonElement
 
 // Speech Recognition Setup
 const SpeechRecognition =
@@ -136,6 +138,8 @@ clearBtn.addEventListener('click', () => {
   speechSynthesis.cancel()
 })
 
+downloadBtn.addEventListener('click', generateAndRecord)
+
 let availableVoices: SpeechSynthesisVoice[] = []
 
 function loadVoices() {
@@ -187,3 +191,55 @@ function loadVoices() {
 
 speechSynthesis.onvoiceschanged = loadVoices
 voiceTypeSelect.addEventListener('change', loadVoices)
+
+let mediaRecorder: MediaRecorder
+let audioChunks: Blob[] = []
+
+async function generateAndRecord() {
+  if (!textArea.value) return
+
+  const stream = await navigator.mediaDevices.getUserMedia({ audio: true })
+  const audioContext = new AudioContext()
+  const source = audioContext.createMediaStreamSource(stream)
+
+  const destination = audioContext.createMediaStreamDestination()
+  source.connect(destination)
+
+  mediaRecorder = new MediaRecorder(destination.stream)
+  audioChunks = []
+
+  mediaRecorder.ondataavailable = (event) => {
+    audioChunks.push(event.data)
+  }
+
+  mediaRecorder.onstop = () => {
+    const audioBlob = new Blob(audioChunks, { type: 'audio/webm' })
+    const url = URL.createObjectURL(audioBlob)
+
+    const a = document.createElement('a')
+    a.href = url
+    a.download = 'speech.mp3'
+    a.click()
+
+    URL.revokeObjectURL(url)
+  }
+
+  mediaRecorder.start()
+
+  const utterance = new SpeechSynthesisUtterance(textArea.value)
+
+  const selectedVoice = availableVoices.find(
+    v => v.name === voiceSelect.value
+  )
+
+  if (selectedVoice) {
+    utterance.voice = selectedVoice
+  }
+
+  utterance.onend = () => {
+    mediaRecorder.stop()
+    stream.getTracks().forEach(track => track.stop())
+  }
+
+  speechSynthesis.speak(utterance)
+}
