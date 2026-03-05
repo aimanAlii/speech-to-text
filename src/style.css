@@ -177,3 +177,14 @@ select {
   border-radius: 6px;
   border: 1px solid #ccc;
 }
+.file-section {
+  margin-top: 15px;
+  margin-bottom: 10px;
+}
+
+#fileNameInput {
+  padding: 8px;
+  width: 250px;
+  border-radius: 6px;
+  border: 1px solid #ccc;
+}

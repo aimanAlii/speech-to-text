@@ -29,13 +29,18 @@ app.innerHTML = `
 
     <textarea id="textArea" placeholder="Your speech will appear here..."></textarea>
 
-    <div class="buttons">
-      <button id="startBtn">Start</button>
-      <button id="stopBtn" disabled>Stop</button>
-      <button id="speakBtn">Speak</button>
-      <button id="clearBtn">Clear</button>
-      <button id="downloadBtn">Download MP3</button>
-    </div>
+    <div class="file-section">
+  <input id="fileNameInput" type="text" placeholder="Enter file name (without extension)" />
+</div>
+
+<div class="buttons">
+  <button id="startBtn">Start</button>
+  <button id="stopBtn" disabled>Stop</button>
+  <button id="speakBtn">Speak</button>
+  <button id="copyBtn">Copy Text</button>
+  <button id="downloadBtn">Download MP3</button>
+  <button id="clearBtn">Clear</button>
+</div>
 
     <p id="status" class="status"></p>
   </div>
@@ -52,6 +57,8 @@ const languageSelect = document.getElementById('languageSelect') as HTMLSelectEl
 const voiceTypeSelect = document.getElementById('voiceTypeSelect') as HTMLSelectElement
 const voiceSelect = document.getElementById('voiceSelect') as HTMLSelectElement
 const downloadBtn = document.getElementById('downloadBtn') as HTMLButtonElement
+const fileNameInput = document.getElementById('fileNameInput') as HTMLInputElement
+const copyBtn = document.getElementById('copyBtn') as HTMLButtonElement
 
 // Speech Recognition Setup
 const SpeechRecognition =
@@ -109,6 +116,22 @@ languageSelect.addEventListener('change', () => {
 })
 
 // Button Actions
+copyBtn.addEventListener('click', async () => {
+  if (!textArea.value) return
+
+  try {
+    await navigator.clipboard.writeText(textArea.value)
+    copyBtn.textContent = "Copied!"
+
+    setTimeout(() => {
+      copyBtn.textContent = "Copy Text"
+    }, 1500)
+
+  } catch (error) {
+    alert("Copy failed")
+  }
+})
+
 startBtn.addEventListener('click', () => {
   recognition.start()
 })
@@ -128,6 +151,21 @@ speakBtn.addEventListener('click', () => {
 
   if (selectedVoice) {
     utterance.voice = selectedVoice
+  }
+
+  const voiceType = voiceTypeSelect.value
+
+  if (voiceType === 'child') {
+    utterance.pitch = 1.8
+    utterance.rate = 1.1
+  }
+  else if (voiceType === 'female') {
+    utterance.pitch = 1.3
+    utterance.rate = 1
+  }
+  else {
+    utterance.pitch = 1
+    utterance.rate = 1
   }
 
   speechSynthesis.speak(utterance)
@@ -212,19 +250,23 @@ async function generateAndRecord() {
     audioChunks.push(event.data)
   }
 
+  mediaRecorder.start()
+
   mediaRecorder.onstop = () => {
     const audioBlob = new Blob(audioChunks, { type: 'audio/webm' })
     const url = URL.createObjectURL(audioBlob)
 
     const a = document.createElement('a')
     a.href = url
-    a.download = 'speech.mp3'
+
+    const customName = fileNameInput.value.trim()
+    const fileName = customName ? `${customName}.mp3` : 'speech.mp3'
+
+    a.download = fileName
     a.click()
 
     URL.revokeObjectURL(url)
   }
-
-  mediaRecorder.start()
 
   const utterance = new SpeechSynthesisUtterance(textArea.value)
 
